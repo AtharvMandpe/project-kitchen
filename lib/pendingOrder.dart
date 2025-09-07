@@ -421,12 +421,16 @@ class _PendingOrdersScreenState extends State<PendingOrdersScreen> {
   }
 
   Future<void> fetchOrders() async {
-    final response = await http.get(Uri.parse("http://192.168.100.165:8000/api/table/order/status/pending"));
+    final response = await http.get(Uri.parse("https://cafe-backend-45vn.onrender.com/api/table/order/status/pending"));
+    print(response.body);
+    print(response.statusCode);
     if (response.statusCode == 200) {
       final decoded = json.decode(response.body);
       List<dynamic> rawOrders = decoded['data'];
 
       List<Map<String, dynamic>> flattened = [];
+
+      print(rawOrders);
 
       for (var order in rawOrders) {
         for (var item in order['items']) {
@@ -446,7 +450,9 @@ class _PendingOrdersScreenState extends State<PendingOrdersScreen> {
 
       setState(() {
         flatOrders = flattened;
+
       });
+      print(flattened);
     } else {
       throw Exception("Failed to load orders");
     }
@@ -454,8 +460,16 @@ class _PendingOrdersScreenState extends State<PendingOrdersScreen> {
 
   Future<void> markAsStarted(int index) async {
     final order = flatOrders[index];
-    final String orderId = order['orderId'];
-    final url = Uri.parse("http://192.168.100.165:8000/api/table/order/mark-in-progress/$orderId");
+
+    print(order);
+
+    final dynamic id = order['orderId'];
+    if (id == null) {
+      return;
+    }
+    final String orderId = id;
+
+    final url = Uri.parse("https://cafe-backend-45vn.onrender.com/api/table/order/mark-in-progress/$orderId");
 
     final response = await http.post(url);
     if (response.statusCode == 200) {
@@ -465,19 +479,50 @@ class _PendingOrdersScreenState extends State<PendingOrdersScreen> {
     } else {
       print("Failed to mark as started");
     }
+
+
+    final url2 = Uri.parse("https://cafe-backend-45vn.onrender.com/api/table/order/mark-item");
+    final String itemId = order['itemId'];
+    final response2 = await http.post(
+      url2,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'orderId': orderId,
+        'itemId': itemId,
+        'mark': 'in-progress',
+      }),
+    );
   }
 
-  void moveToCompletedOrders(int index) {
+  Future<void> moveToCompletedOrders(int index) async {
     final order = flatOrders[index];
 
     // Add the completed time
-    final String completedTime = DateFormat('yyyy-MM-dd – kk:mm:ss').format(DateTime.now());
+    final String completedTime = DateFormat('yyyy-MM-dd - kk:mm:ss').format(DateTime.now());
     order['completedTime'] = completedTime;
 
     setState(() {
       completedOrders.add(order); // Add to the list of completed orders
       flatOrders.removeAt(index); // Remove the order from pending orders
     });
+
+
+    final url2 = Uri.parse("https://cafe-backend-45vn.onrender.com/api/table/order/mark-item");
+    final String itemId = order['itemId'];
+    final String orderId = order['orderId'];
+    final response2 = await http.post(
+      url2,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'orderId': orderId,
+        'itemId': itemId,
+        'mark': 'completed',
+      }),
+    );
   }
 
   void goToCompletedOrders(BuildContext context) {
